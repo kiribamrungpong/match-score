@@ -6,8 +6,19 @@ app = Flask(__name__)
 def is_number(value):
     if type(value) == int or type(value) == float:
         return True 
+    
+def is_in_range(value, lowest, highest):
+    return is_number(value) and value >= lowest and value <= highest
 
-
+def check_values(data):
+    for name in data["priorities"]:
+        if not is_in_range(data["priorities"][name], 1, 5):
+            return "Priority -- " + name + " must be a number from 1 to 5"
+    for item in data["items"]:
+        for name in item["attributes"]:
+            if not is_in_range(item["attributes"][name], 0, 10):
+                return str(item["id"]) + ": " + name + " must be a number from 0 to 10"
+    return ""
 # Checks the request for a valid json
 def check_request(data):
     if data is None:
@@ -18,8 +29,7 @@ def check_request(data):
         return "Missing priorities field in json"
     if len(data["priorities"]) == 0:
         return "priorities must have at least 1 priority"
-    return ""
-
+    return check_values(data)
 
 # Works out how well one car matches as a percent from 0 to 100%
 def calculate_score(attributes, priorities):
@@ -41,7 +51,13 @@ def calculate_score(attributes, priorities):
 def get_score(result):
     return result["match_score"]
 
-##########
+def sort_results(results, order):
+    if order == "lowest_first":
+        results.sort(key=get_score)
+    else:
+        results.sort(key=get_score, reverse=True)
+
+###############
 
 # Sending the post request 
 @app.route("/match-score", methods=["POST"])
@@ -63,7 +79,7 @@ def match_score():
         results.append({"id": item["id"], "match_score": score})
 
     # step 4 -- Put the closest match first
-    results.sort(key=get_score, reverse=True)
+    sort_results(results, data.get("order"))
 
     # step 5 -- send the results back (status 200 means it worked)
     print("Sending back:", results)
